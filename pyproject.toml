@@ -1,6 +1,9 @@
 [project]
 name = "paradoc"
 version = "0.1.0"
+readme = "README.md"
+license = "AGPL-3.0-only"
+license-files = ["LICENSE"]
 description = "Structure-aware document translation and layout reconstruction"
 requires-python = ">=3.11"
 dependencies = [
