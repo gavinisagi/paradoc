@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="700" viewBox="0 0 1200 700" role="img">
+<defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#64748b"/></marker></defs>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="40" y="55.5" text-anchor="start" font-family="Arial, Microsoft YaHei, sans-serif" font-size="28" fill="#1f2937"><tspan x="40" dy="0">翻译与排版解耦</tspan></text>
+<text x="40" y="91.0" text-anchor="start" font-family="Arial, Microsoft YaHei, sans-serif" font-size="16" fill="#64748b"><tspan x="40" dy="0">译文不因页面塞不下而被删减，排版也不触发重复翻译</tspan></text>
+<rect x="55" y="185" width="235" height="105" rx="14" fill="#dbeafe" stroke="#1f2937" stroke-width="2"/>
+<text x="172.5" y="217.5" text-anchor="middle" font-family="Arial, Microsoft YaHei, sans-serif" font-size="20" fill="#1f2937"><tspan x="172.5" dy="0">原始页面对象</tspan></text>
+<text x="172.5" y="250.25" text-anchor="middle" font-family="Arial, Microsoft YaHei, sans-serif" font-size="14" fill="#64748b"><tspan x="172.5" dy="0">span · bbox · font · image</tspan></text>
+<rect x="480" y="145" width="240" height="130" rx="14" fill="#ede9fe" stroke="#1f2937" stroke-width="2"/>
+<text x="600.0" y="177.5" text-anchor="middle" font-family="Arial, Microsoft YaHei, sans-serif" font-size="20" fill="#1f2937"><tspan x="600.0" dy="0">语义翻译层</tspan></text>
+<text x="600.0" y="201.5" text-anchor="middle" font-family="Arial, Microsoft YaHei, sans-serif" font-size="14" fill="#64748b"><tspan x="600.0" dy="0">自然段 · 角色 · 跨页</tspan><tspan x="600.0" dy="17.5">冻结译文与稳定 ID</tspan></text>
+<rect x="480" y="385" width="240" height="130" rx="14" fill="#fef3c7" stroke="#1f2937" stroke-width="2"/>
+<text x="600.0" y="417.5" text-anchor="middle" font-family="Arial, Microsoft YaHei, sans-serif" font-size="20" fill="#1f2937"><tspan x="600.0" dy="0">布局配置层</tspan></text>
+<text x="600.0" y="441.5" text-anchor="middle" font-family="Arial, Microsoft YaHei, sans-serif" font-size="14" fill="#64748b"><tspan x="600.0" dy="0">页面类型 · 区域</tspan><tspan x="600.0" dy="17.5">字号候选与特殊规则</tspan></text>
+<rect x="900" y="265" width="235" height="110" rx="14" fill="#dcfce7" stroke="#1f2937" stroke-width="2"/>
+<text x="1017.5" y="297.5" text-anchor="middle" font-family="Arial, Microsoft YaHei, sans-serif" font-size="20" fill="#1f2937"><tspan x="1017.5" dy="0">页面渲染器</tspan></text>
+<text x="1017.5" y="330.25" text-anchor="middle" font-family="Arial, Microsoft YaHei, sans-serif" font-size="14" fill="#64748b"><tspan x="1017.5" dy="0">只组合内容与布局</tspan></text>
+<line x1="290" y1="222" x2="480" y2="210" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="385.0" y="205.625" text-anchor="middle" font-family="Arial, Microsoft YaHei, sans-serif" font-size="15" fill="#64748b"><tspan x="385.0" dy="0">重建语义</tspan></text>
+<line x1="290" y1="260" x2="480" y2="450" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="385.0" y="344.625" text-anchor="middle" font-family="Arial, Microsoft YaHei, sans-serif" font-size="15" fill="#64748b"><tspan x="385.0" dy="0">提取几何</tspan></text>
+<line x1="720" y1="210" x2="900" y2="300" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="810.0" y="244.625" text-anchor="middle" font-family="Arial, Microsoft YaHei, sans-serif" font-size="15" fill="#64748b"><tspan x="810.0" dy="0">提供内容</tspan></text>
+<line x1="720" y1="450" x2="900" y2="340" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="810.0" y="384.625" text-anchor="middle" font-family="Arial, Microsoft YaHei, sans-serif" font-size="15" fill="#64748b"><tspan x="810.0" dy="0">提供约束</tspan></text>
+<line x1="600" y1="385" x2="600" y2="275" stroke="#64748b" stroke-width="2" stroke-dasharray="8 7" marker-end="url(#arrow)"/>
+<text x="600.0" y="319.625" text-anchor="middle" font-family="Arial, Microsoft YaHei, sans-serif" font-size="15" fill="#64748b"><tspan x="600.0" dy="0">禁止改写</tspan></text>
+<text x="600.0" y="620.125" text-anchor="middle" font-family="Arial, Microsoft YaHei, sans-serif" font-size="19" fill="#1f2937"><tspan x="600.0" dy="0">核心规则：翻译阶段不决定坐标；排版阶段不得总结、删减或重译。</tspan></text>
+</svg>
