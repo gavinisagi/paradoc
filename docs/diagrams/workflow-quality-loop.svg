@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="690" viewBox="0 0 1400 690" role="img">
+<defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#64748b"/></marker></defs>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="40" y="55.5" text-anchor="start" font-family="Arial, Microsoft YaHei, sans-serif" font-size="28" fill="#1f2937"><tspan x="40" dy="0">质量检查与可恢复构建</tspan></text>
+<text x="40" y="91.0" text-anchor="start" font-family="Arial, Microsoft YaHei, sans-serif" font-size="16" fill="#64748b"><tspan x="40" dy="0">自动门槛发现异常，实际阅读反馈继续沉淀为规则</tspan></text>
+<rect x="60" y="190" width="240" height="100" rx="14" fill="#dbeafe" stroke="#1f2937" stroke-width="2"/>
+<text x="180.0" y="222.5" text-anchor="middle" font-family="Arial, Microsoft YaHei, sans-serif" font-size="20" fill="#1f2937"><tspan x="180.0" dy="0">结构检查</tspan></text>
+<text x="180.0" y="246.5" text-anchor="middle" font-family="Arial, Microsoft YaHei, sans-serif" font-size="14" fill="#64748b"><tspan x="180.0" dy="0">页数 · 奇偶配对</tspan><tspan x="180.0" dy="17.5">段落顺序 · 重复</tspan></text>
+<rect x="380" y="190" width="240" height="100" rx="14" fill="#fef3c7" stroke="#1f2937" stroke-width="2"/>
+<text x="500.0" y="222.5" text-anchor="middle" font-family="Arial, Microsoft YaHei, sans-serif" font-size="20" fill="#1f2937"><tspan x="500.0" dy="0">布局检查</tspan></text>
+<text x="500.0" y="246.5" text-anchor="middle" font-family="Arial, Microsoft YaHei, sans-serif" font-size="14" fill="#64748b"><tspan x="500.0" dy="0">越界 · 空页</tspan><tspan x="500.0" dy="17.5">字号 · 页面密度</tspan></text>
+<rect x="700" y="190" width="240" height="100" rx="14" fill="#ede9fe" stroke="#1f2937" stroke-width="2"/>
+<text x="820.0" y="222.5" text-anchor="middle" font-family="Arial, Microsoft YaHei, sans-serif" font-size="20" fill="#1f2937"><tspan x="820.0" dy="0">视觉抽检</tspan></text>
+<text x="820.0" y="246.5" text-anchor="middle" font-family="Arial, Microsoft YaHei, sans-serif" font-size="14" fill="#64748b"><tspan x="820.0" dy="0">章节 · 图表</tspan><tspan x="820.0" dy="17.5">长链接 · 异常页</tspan></text>
+<rect x="1020" y="190" width="240" height="100" rx="14" fill="#dcfce7" stroke="#1f2937" stroke-width="2"/>
+<text x="1140.0" y="222.5" text-anchor="middle" font-family="Arial, Microsoft YaHei, sans-serif" font-size="20" fill="#1f2937"><tspan x="1140.0" dy="0">读者反馈</tspan></text>
+<text x="1140.0" y="246.5" text-anchor="middle" font-family="Arial, Microsoft YaHei, sans-serif" font-size="14" fill="#64748b"><tspan x="1140.0" dy="0">边读边审</tspan><tspan x="1140.0" dy="17.5">定位不自然页面</tspan></text>
+<line x1="300" y1="240" x2="380" y2="240" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+<line x1="620" y1="240" x2="700" y2="240" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+<line x1="940" y1="240" x2="1020" y2="240" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="380" y="430" width="240" height="90" rx="14" fill="#ffffff" stroke="#1f2937" stroke-width="2"/>
+<text x="500.0" y="462.5" text-anchor="middle" font-family="Arial, Microsoft YaHei, sans-serif" font-size="20" fill="#1f2937"><tspan x="500.0" dy="0">QA 报告</tspan></text>
+<text x="500.0" y="495.25" text-anchor="middle" font-family="Arial, Microsoft YaHei, sans-serif" font-size="14" fill="#64748b"><tspan x="500.0" dy="0">机器可读的异常清单</tspan></text>
+<rect x="700" y="430" width="240" height="90" rx="14" fill="#ffffff" stroke="#1f2937" stroke-width="2"/>
+<text x="820.0" y="462.5" text-anchor="middle" font-family="Arial, Microsoft YaHei, sans-serif" font-size="20" fill="#1f2937"><tspan x="820.0" dy="0">构建 Checkpoint</tspan></text>
+<text x="820.0" y="495.25" text-anchor="middle" font-family="Arial, Microsoft YaHei, sans-serif" font-size="14" fill="#64748b"><tspan x="820.0" dy="0">译文、布局与分段 PDF</tspan></text>
+<rect x="1020" y="430" width="240" height="90" rx="14" fill="#ffe4e6" stroke="#1f2937" stroke-width="2"/>
+<text x="1140.0" y="462.5" text-anchor="middle" font-family="Arial, Microsoft YaHei, sans-serif" font-size="20" fill="#1f2937"><tspan x="1140.0" dy="0">规则库更新</tspan></text>
+<text x="1140.0" y="495.25" text-anchor="middle" font-family="Arial, Microsoft YaHei, sans-serif" font-size="14" fill="#64748b"><tspan x="1140.0" dy="0">把一次修复变成复用能力</tspan></text>
+<line x1="500" y1="290" x2="500" y2="430" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+<line x1="620" y1="475" x2="700" y2="475" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+<line x1="1140" y1="290" x2="1140" y2="430" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+<line x1="1020" y1="475" x2="940" y2="475" stroke="#64748b" stroke-width="2" stroke-dasharray="8 7" marker-end="url(#arrow)"/>
+<text x="700.0" y="624.125" text-anchor="middle" font-family="Arial, Microsoft YaHei, sans-serif" font-size="19" fill="#1f2937"><tspan x="700.0" dy="0">失败不重跑整本书：从最近 checkpoint 恢复，只重排受影响页面。</tspan></text>
+</svg>
