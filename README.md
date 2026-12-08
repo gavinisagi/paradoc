@@ -1,5 +1,9 @@
 # ParaDoc
 
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB)](pyproject.toml)
+[![项目版本 0.1.0](https://img.shields.io/badge/version-0.1.0-blue)](pyproject.toml)
+[![许可证 AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-green)](LICENSE)
+
 > Translate the document, preserve the reading experience.
 
 一个面向设计型 PDF 书籍的本地化工作流。它不仅翻译文字，还重建段落、跨页语义、字体层级和图文关系，并输出适合阅读与校对的中文版及中英交错对照版。
