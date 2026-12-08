@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import shutil
 from collections import Counter
 from dataclasses import dataclass
@@ -14,8 +15,9 @@ import pymupdf as fitz
 from pdftranslate.cross_page import validate_cross_page_flows
 
 
-SERIF_FONT = Path(r"C:\Windows\Fonts\NotoSerifSC-VF.ttf")
-SANS_FONT = Path(r"C:\Windows\Fonts\NotoSansSC-VF.ttf")
+FONT_DIR = Path(os.environ.get("PARADOC_FONT_DIR", r"C:\Windows\Fonts"))
+SERIF_FONT = FONT_DIR / "NotoSerifSC-VF.ttf"
+SANS_FONT = FONT_DIR / "NotoSansSC-VF.ttf"
 
 
 @dataclass(frozen=True)
@@ -111,10 +113,18 @@ def _css(style: TextStyle, style_scale: float = 1.0) -> str:
     """
 
 
-def _make_archive() -> fitz.Archive:
+def _make_archive() -> tuple[fitz.Archive, dict[str, str]]:
+    if not os.environ.get("PARADOC_FONT_DIR") and not (SERIF_FONT.exists() and SANS_FONT.exists()):
+        archive = fitz.Archive()
+        font = fitz.Font("cjk").buffer
+        for filename in (SERIF_FONT.name, SANS_FONT.name):
+            archive.add(font, filename)
+        return archive, {"serif": "MuPDF built-in CJK", "sans": "MuPDF built-in CJK"}
     if not SERIF_FONT.exists() or not SANS_FONT.exists():
-        raise FileNotFoundError("Required Noto CJK fonts were not found in C:\\Windows\\Fonts")
-    return fitz.Archive(str(SERIF_FONT.parent))
+        raise FileNotFoundError(
+            f"Expected {SERIF_FONT} and {SANS_FONT}. Set PARADOC_FONT_DIR to their directory."
+        )
+    return fitz.Archive(str(SERIF_FONT.parent)), {"serif": str(SERIF_FONT), "sans": str(SANS_FONT)}
 
 
 def _dominant_page_color(source_page: fitz.Page) -> tuple[float, float, float]:
@@ -393,7 +403,7 @@ def build(
     source = fitz.open(source_pdf)
     english = fitz.open()
     chinese = fitz.open()
-    archive = _make_archive()
+    archive, fonts = _make_archive()
     layout_pages = []
 
     for page_number in page_numbers:
@@ -442,7 +452,7 @@ def build(
         "source_pdf": str(source_pdf.resolve()),
         "benchmark_order": page_numbers,
         "interleaving": "odd pages English; even pages Simplified Chinese",
-        "fonts": {"serif": str(SERIF_FONT), "sans": str(SANS_FONT)},
+        "fonts": fonts,
         "style_scale": style_scale,
         "cross_page_flows": cross_page_results,
         "pages": layout_pages,
