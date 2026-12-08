@@ -25,14 +25,14 @@
 
 以下三例取自同一份原创港口观察记录。每组左侧为交错版的英文奇数页，右侧为紧随其后的中文偶数页。
 
-<details>
+<details open>
 <summary>正文换行 · 同一段英文三行，中文两行</summary>
 
 ![第 1、2 页对照，标题下方的同一段观测记录按中英文各自的行宽排版。](docs/examples/harbor-paragraph.png)
 
 </details>
 
-<details>
+<details open>
 <summary>跨页续句 · 上页提出观察，下页解释原因</summary>
 
 上排是交错版第 3、4 页，下排是第 5、6 页。英文把 because 留在上一页末尾；译文把“因为”放到下一页开头，让它紧跟原因。
@@ -41,7 +41,7 @@
 
 </details>
 
-<details>
+<details open>
 <summary>编号清单 · 三项操作逐条对应</summary>
 
 ![第 7、8 页对照，记时间、标水位、画台阶三个步骤保留各自的编号和位置。](docs/examples/harbor-checklist.png)
