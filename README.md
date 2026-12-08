@@ -21,6 +21,33 @@
 ![玻璃熔炉工序的英文与中文对照，每日 100 加仑，良率 95%。](docs/examples/stripe-furnace.png)
 
 
+### 更多英中对照案例
+
+以下三例取自同一份原创港口观察记录。每组左侧为交错版的英文奇数页，右侧为紧随其后的中文偶数页。
+
+<details>
+<summary>正文换行 · 同一段英文三行，中文两行</summary>
+
+![第 1、2 页对照，标题下方的同一段观测记录按中英文各自的行宽排版。](docs/examples/harbor-paragraph.png)
+
+</details>
+
+<details>
+<summary>跨页续句 · 上页提出观察，下页解释原因</summary>
+
+上排是交错版第 3、4 页，下排是第 5、6 页。英文把 because 留在上一页末尾；译文把“因为”放到下一页开头，让它紧跟原因。
+
+![左右两栏分别向下阅读，可以看到同一句话如何跨过分页。](docs/examples/harbor-continuation.png)
+
+</details>
+
+<details>
+<summary>编号清单 · 三项操作逐条对应</summary>
+
+![第 7、8 页对照，记时间、标水位、画台阶三个步骤保留各自的编号和位置。](docs/examples/harbor-checklist.png)
+
+</details>
+
 这个项目主要解决以下问题：
 
 - PDF text block 与自然段并不等价；
