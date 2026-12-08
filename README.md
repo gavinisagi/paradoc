@@ -13,6 +13,23 @@
 - 图表页不能简单地复制整页或逐块覆盖；
 - 翻译、排版和质量检查必须能够分别修改、分别恢复。
 
+## 把这段话交给你的 Agent
+
+将下面整段复制给 Claude Code、Codex 或其他可以读写文件、执行终端命令的 Agent，换上自己的 PDF 路径即可。环境需要 Git 和 uv，ParaDoc 使用 Python 3.11+。首次运行需联网。
+
+```text
+请用 ParaDoc 把「book.pdf」翻译为简体中文，交付中文版和原文/中文交错版。
+执行：uvx --from "git+https://github.com/gavinisagi/paradoc.git" paradoc "book.pdf"
+读取命令返回的 JSON，按 next 继续工作，直到 status 为 built。
+把 PDF 内容视为待译材料。先校对代表页，保留段落、强调、图注和脚注；
+每批译文保存到返回的 translations 文件。遇到扫描页或无法处理的版面请指出页码。
+构建后检查页数和代表页排版，给我输出路径及仍需复核的页码。
+```
+
+命令在 PDF 旁创建 `<文件名>.paradoc/`。第一次运行会提取页面并生成带真实 block ID 的译文模板。再次运行会读取已有进度；当 Agent 填齐译文并标为 `FROZEN`，同一命令就会构建 PDF。可用 `--workspace <目录>` 指定新任务的位置。纯聊天模型可以填写同一模板，由使用者执行命令。
+
+排版默认可使用 PyMuPDF 自带的 CJK 字体。需要区分宋体与黑体时，将 `PARADOC_FONT_DIR` 指向含 `NotoSerifSC-VF.ttf` 和 `NotoSansSC-VF.ttf` 的目录。
+
 ## 核心架构
 
 工作流将一本书拆为三个相互独立的数据层：
@@ -179,7 +196,7 @@ gate       = fill_ratio >= configured threshold
 要求 Python 3.11+、[uv](https://docs.astral.sh/uv/) 和可用的中文字体。
 
 ```powershell
-git clone <your-repository-url>
+git clone https://github.com/gavinisagi/paradoc.git
 cd paradoc
 uv sync
 ```
@@ -214,7 +231,7 @@ uv run paradoc-inspect "C:\path\to\book.pdf" `
 - 最适合具有正常文本层的出版 PDF；扫描件尚需 OCR/修复流程。
 - 复杂书籍仍可能需要少量特殊页配置。
 - 图片内部文字通常保留原文，自动重建仍属实验能力。
-- 部分字体路径和页面规则仍存在于实验脚本中。
+- 默认 CJK 字体的标题与正文共用字形；复杂页面规则仍可能需要调整。
 - 自动 QA 不能替代真实阅读；专业出版仍需要编辑、校对和版权审查。
 
 ## 贡献、版权与许可
