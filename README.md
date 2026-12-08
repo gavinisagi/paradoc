@@ -8,6 +8,19 @@
 
 一个面向设计型 PDF 书籍的本地化工作流。它不仅翻译文字，还重建段落、跨页语义、字体层级和图文关系，并输出适合阅读与校对的中文版及中英交错对照版。
 
+![左侧为英文原页，右侧为 ParaDoc 生成的简体中文页，保留了标题、正文与横线的位置。](docs/examples/field-notes-comparison.png)
+
+上图取自原创两页样本 *Field Notes* 的交错版，展示同一页在翻译前后的排版。
+
+### 实际试读本的图表翻译
+
+下面两组局部截图取自 Brian Potter《The Origins of Efficiency》试读本第 12 页的流程图。左侧是交错 PDF 第 23 页（英文），右侧是第 24 页（中文），两侧裁取相同坐标。可以逐项核对生产速率的单位和良率百分比。[Stripe Press 官方试读 PDF](https://assets.stripeassets.com/fzn2n1nzq965/5jlLbEZjWfQl635f1GdGLJ/9faaf48b9d2266bc61b11ed84d90b5ad/ORIGINS-OF-EFFICIENCY-ZINE.pdf#page=12)
+
+![混料工序的英文与中文对照，每日 500 磅，良率 99%。](docs/examples/stripe-mix.png)
+
+![玻璃熔炉工序的英文与中文对照，每日 100 加仑，良率 95%。](docs/examples/stripe-furnace.png)
+
+
 这个项目主要解决以下问题：
 
 - PDF text block 与自然段并不等价；
