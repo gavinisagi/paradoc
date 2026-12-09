@@ -4,9 +4,10 @@ import argparse
 import hashlib
 import json
 import os
+import re
+import math
 import shutil
-from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -74,9 +75,16 @@ def _rect(block: dict[str, Any]) -> fitz.Rect:
 
 
 def _css(style: TextStyle, style_scale: float = 1.0) -> str:
+    bold_faces = ""
+    if os.environ.get("PARADOC_BOLD_FONT"):
+        bold_faces = "\n".join(
+            f"@font-face {{ font-family: {family}; font-weight: bold; src: url(ParaDocBold.otf); }}"
+            for family in ("NotoSerifSC", "NotoSansSC")
+        )
     return f"""
     @font-face {{ font-family: NotoSerifSC; src: url(NotoSerifSC-VF.ttf); }}
     @font-face {{ font-family: NotoSansSC; src: url(NotoSansSC-VF.ttf); }}
+    {bold_faces}
     * {{ box-sizing: border-box; }}
     body {{
       margin: 0;
@@ -113,7 +121,7 @@ def _css(style: TextStyle, style_scale: float = 1.0) -> str:
     """
 
 
-def _make_archive() -> tuple[fitz.Archive, dict[str, str]]:
+def _regular_archive() -> tuple[fitz.Archive, dict[str, str]]:
     if not os.environ.get("PARADOC_FONT_DIR") and not (SERIF_FONT.exists() and SANS_FONT.exists()):
         archive = fitz.Archive()
         font = fitz.Font("cjk").buffer
@@ -127,23 +135,74 @@ def _make_archive() -> tuple[fitz.Archive, dict[str, str]]:
     return fitz.Archive(str(SERIF_FONT.parent)), {"serif": str(SERIF_FONT), "sans": str(SANS_FONT)}
 
 
-def _dominant_page_color(source_page: fitz.Page) -> tuple[float, float, float]:
-    pixmap = source_page.get_pixmap(matrix=fitz.Matrix(1, 1), alpha=False)
-    colors: Counter[tuple[int, int, int]] = Counter()
-    step = 8
-    for y in range(0, pixmap.height, step):
-        for x in range(0, pixmap.width, step):
-            pixel = pixmap.pixel(x, y)
-            colors[(pixel[0], pixel[1], pixel[2])] += 1
-    red, green, blue = colors.most_common(1)[0][0]
-    return red / 255, green / 255, blue / 255
+def _make_archive() -> tuple[fitz.Archive, dict[str, str]]:
+    archive, fonts = _regular_archive()
+    bold = os.environ.get("PARADOC_BOLD_FONT")
+    if bold:
+        archive.add(Path(bold).read_bytes(), "ParaDocBold.otf")
+        fonts["bold"] = bold
+    return archive, fonts
 
 
-def _make_background_page(target: fitz.Document, source_page: fitz.Page, dpi: int = 220) -> fitz.Page:
-    page = target.new_page(width=source_page.rect.width, height=source_page.rect.height)
-    pixmap = source_page.get_pixmap(dpi=dpi, alpha=False, annots=True)
-    page.insert_image(page.rect, pixmap=pixmap, overlay=False)
-    return page
+def _source_alignment(block, text_blocks, frames):
+    box = _rect(block)
+    rows = [_rect(line) for line in block["lines"] if line["text"].strip()]
+    if not rows or box.width <= 0:
+        return "left"
+    containers = [frame for frame in frames if frame.contains(box)]
+    frame = min(containers, key=lambda rect: rect.get_area()) if containers else None
+    if frame is None:
+        # Prefer a nearby paragraph in this column with recurrent full-width
+        # lines. A title spanning columns cannot serve as a column reference.
+        neighbors = []
+        for other in text_blocks:
+            if other is block or len(other["lines"]) < 3:
+                continue
+            bounds = _rect(other)
+            if bounds.x0 - 3 > box.x0 or bounds.x1 + 3 < box.x1:
+                continue
+            full = sum(abs(line["bbox"]["x0"] - bounds.x0) < 3 and
+                       abs(line["bbox"]["x1"] - bounds.x1) < 3 for line in other["lines"])
+            distance = max(0, bounds.y0 - box.y1, box.y0 - bounds.y1)
+            if full >= 2 and distance < 2 * bounds.width:
+                neighbors.append((distance, bounds))
+        if neighbors:
+            frame = min(neighbors, key=lambda pair: pair[0])[1]
+    tol = min(3, max(1, (frame or box).width * 0.012))
+    informative = [r for r in rows if frame is None or
+                   max(abs(r.x0 - frame.x0), abs(r.x1 - frame.x1)) > 2 * tol]
+    if not informative:
+        return "left"
+    left = [r.x0 for r in informative]
+    right = [r.x1 for r in informative]
+    centers = [(r.x0 + r.x1) / 2 for r in informative]
+    if frame is not None and all(abs(x - frame.x0) <= tol for x in left):
+        return "left"
+    if len(rows) == 1 and containers:
+        if abs(centers[0] - (frame.x0 + frame.x1) / 2) <= tol:
+            return "center"
+    if max(left) - min(left) > 2 * tol:
+        if max(centers) - min(centers) <= tol:
+            return "center"
+        if max(right) - min(right) <= tol:
+            return "right"
+    return "left"
+
+
+def _source_style(block, role, item, page_width):
+    lines = block.get("lines", [])
+    spans = [s for line in lines for s in line["spans"] if s["text"].strip()]
+    base = ROLE_STYLES[role]
+    if not spans:
+        return base
+    dominant = max(spans, key=lambda span: len(span["text"].strip()))
+    size = dominant["size"]
+    leading = base.line_height
+    bold = all((span["flags"] & 16) or "bold" in span["font"].lower()
+               for span in spans)
+    return replace(base, size=item.get("font_size", size), color=dominant["color"],
+                   line_height=leading, align=item.get("align", base.align),
+                   weight=700 if bold else base.weight)
 
 
 def _insert_translation(
@@ -153,8 +212,9 @@ def _insert_translation(
     role: str,
     archive: fitz.Archive,
     style_scale: float = 1.0,
+    style: TextStyle | None = None,
 ) -> dict[str, Any]:
-    style = ROLE_STYLES[role]
+    style = style or ROLE_STYLES[role]
     rotate = 90 if role == "chart_axis_vertical" else 0
     rendered_html = html.replace("●", "<span class='fnmark'>●</span>")
     # The legacy fixed-box renderer must never make Chinese unreadable merely
@@ -188,6 +248,28 @@ def _insert_translation(
     }
 
 
+def _ruled_rows(block, html, drawings):
+    """Split only when full-width internal rules correspond to translated rows."""
+    box = _rect(block)
+    cuts = sorted({round(rule["bbox"]["y0"], 2) for rule in drawings
+                   if rule["type"] == "s" and rule["bbox"]["height"] < 0.6
+                   and rule["bbox"]["x0"] <= box.x0 + 2
+                   and rule["bbox"]["x1"] >= box.x1 - 4
+                   and box.y0 + 1 < rule["bbox"]["y0"] < box.y1 - 1})
+    if not cuts:
+        return None
+    parts = re.split(r"<br\s*/?>", html, flags=re.I)
+    if len(parts) != len(cuts) + 1:
+        raise ValueError(f"{block['id']}: horizontal rules divide the source into "
+                         f"{len(cuts) + 1} rows; supply matching translated rows or explicit fragments")
+    fragments = []
+    for top, bottom, part in zip([box.y0, *cuts], [*cuts, box.y1], parts):
+        fragments.append({"translated_html": part, "align": "left",
+                          "bbox": {"x0": box.x0, "x1": box.x1,
+                                   "y0": top + 0.7, "y1": bottom - 0.7}})
+    return fragments
+
+
 def localize_page(
     page: fitz.Page,
     source_page: fitz.Page,
@@ -196,8 +278,38 @@ def localize_page(
     archive: fitz.Archive,
     style_scale: float = 1.0,
     auto_flow_max_gap: float | None = None,
+    body_sizes: dict[float, float] | None = None,
 ) -> list[dict[str, Any]]:
     blocks = {block["id"]: block for block in page_scene["text_blocks"]}
+    source_sizes = sorted({_source_style(blocks[key], item["role"], {}, page.rect.width).size
+                           for key, item in translations.items()
+                           if key in blocks and item["role"] in {"body", "interview"}})
+    nominal_sizes = {}
+    for value in source_sizes:
+        if not nominal_sizes or value - nominal > 0.2:
+            nominal = value
+        nominal_sizes[value] = nominal
+
+    frames = [fitz.Rect(path["items"][0][1]) for path in source_page.get_drawings()
+              if path["type"] in {"s", "fs"} and len(path["items"]) == 1
+              and path["items"][0][0] == "re"]
+    alignments = {}
+
+    def page_style(block, role, item):
+        style = _source_style(block, role, item, page.rect.width)
+        if "align" not in item and style.align == "left":
+            key = block["id"]
+            if key not in alignments:
+                alignments[key] = _source_alignment(block, blocks.values(), frames)
+            style = replace(style, align=alignments[key])
+        if role in {"body", "interview"}:
+            source = _source_style(block, role, {}, page.rect.width)
+            # PDF producers introduce small numeric jitter within a nominal size.
+            nominal = nominal_sizes[source.size]
+            size = nominal if body_sizes is None else body_sizes[round(nominal * style_scale, 3)]
+            style = replace(style, size=size, min_scale=style.min_scale if body_sizes is None else 1)
+        return style
+
     unknown = set(translations) - set(blocks)
     if unknown:
         raise KeyError(f"Unknown block IDs on page {page.number + 1}: {sorted(unknown)}")
@@ -208,22 +320,47 @@ def localize_page(
         if item["role"] != "page_number"
         and (not item["role"].startswith("chart_") or item.get("fragments"))
     }
-    background = _dominant_page_color(source_page)
+    # A running title and a folio are often extracted as one block even
+    # though they occupy independent positions on the same baseline.
+    for key, item in list(editable.items()):
+        lines = blocks[key].get("lines", [])
+        if item["role"] != "running_header" or len(lines) != 2 or item.get("fragments"):
+            continue
+        folios = [line for line in lines if line["text"].strip().isdigit()]
+        if len(folios) != 1:
+            continue
+        folio = folios[0]
+        title = next(line for line in lines if line is not folio)
+        if abs(title["bbox"]["y0"] - folio["bbox"]["y0"]) > 3:
+            continue
+        number = folio["text"].strip()
+        html = item["translated_html"].strip()
+        if html.startswith(number) and html[len(number):len(number)+1].isspace():
+            html = html[len(number):].strip()
+        center = (title["bbox"]["x0"] + title["bbox"]["x1"]) / 2
+        align = "center" if abs(center - page.rect.width / 2) < 3 else "left"
+        editable[key] = dict(item, fragments=[dict(bbox=title["bbox"], translated_html=html, align=align)])
+    for key, item in list(editable.items()):
+        if item["role"] == "body" and not item.get("fragments"):
+            rows = _ruled_rows(blocks[key], item["translated_html"], page_scene.get("vector_drawings", []))
+            if rows:
+                editable[key] = dict(item, fragments=rows)
+    redactions = 0
     for block_id, item in editable.items():
-        targets = item.get("fragments") or [blocks[block_id]]
+        targets = item.get("fragments") or blocks[block_id].get("lines") or [blocks[block_id]]
         for target in targets:
             rect = _rect(target)
             if rect.width <= 2 or rect.height <= 2:
                 continue
-            margin_x = 0.8 if item.get("fragments") else 2.5
-            margin_y = 0.5 if item.get("fragments") else 1.2
-            cover = fitz.Rect(
-                rect.x0 - margin_x,
-                rect.y0 - margin_y,
-                rect.x1 + margin_x,
-                rect.y1 + margin_y,
-            )
-            page.draw_rect(cover, color=None, fill=background, overlay=True)
+            # Remove only glyphs. Transparent redaction retains the local
+            # artwork, including gradients, diagram rules and tinted panels.
+            band = fitz.Rect(rect)
+            band.y0 += min(1.0, rect.height * 0.1)
+            band.y1 -= min(1.0, rect.height * 0.1)
+            page.add_redact_annot(band, fill=False, cross_out=False)
+            redactions += 1
+    if redactions:
+        page.apply_redactions(images=0, graphics=0, text=0)
 
     grouped: dict[str, list[tuple[str, dict[str, Any]]]] = {}
     for block_id, item in editable.items():
@@ -248,6 +385,7 @@ def localize_page(
             max(rect.y1 for rect in rects),
         )
         original_rect = fitz.Rect(target_rect)
+        style = page_style(member_blocks[0], role, members[0][1])
         flow_after = members[0][1].get("flow_after")
         flow_gap = float(members[0][1].get("flow_gap", 0.0))
         if not flow_after and auto_flow_max_gap is not None and previous_group_id:
@@ -286,8 +424,8 @@ def localize_page(
         first_line_indent_em = members[0][1].get("first_line_indent_em")
         if (
             first_line_indent_em is None
-            and auto_flow_max_gap is not None
             and role in {"body", "interview"}
+            and style.align == "left"
             and "class='speaker'" not in html
         ):
             first_lines = member_blocks[0].get("lines", [])
@@ -295,7 +433,7 @@ def localize_page(
                 line_box = first_lines[0]["bbox"]
                 line_x0 = line_box["x0"] if isinstance(line_box, dict) else line_box[0]
                 if line_x0 - original_rect.x0 >= 8.0:
-                    first_line_indent_em = 2
+                    first_line_indent_em = (line_x0 - original_rect.x0) / (style.size * style_scale)
         if first_line_indent_em:
             html = (
                 f"<div class='first-line-indent' style='text-indent: "
@@ -327,7 +465,7 @@ def localize_page(
             row.update({"status": "EMPTY_BLOCK_REMOVED", "scale": 1.0})
             rendered_extents[group_id] = target_rect.y0
         else:
-            row.update(_insert_translation(page, target_rect, html, role, archive, style_scale))
+            row.update(_insert_translation(page, target_rect, html, role, archive, style_scale, style))
             rendered_bottom = target_rect.y1 - float(row["spare_height"])
             rendered_extents[group_id] = rendered_bottom
             row["rendered_bottom"] = round(rendered_bottom, 3)
@@ -357,7 +495,8 @@ def localize_page(
                 "source_sha256": _sha256_text(source_text),
                 "translation_sha256": _sha256_text(html),
             }
-            row.update(_insert_translation(page, target_rect, html, role, archive, style_scale))
+            style = page_style(blocks[block_id], role, fragment)
+            row.update(_insert_translation(page, target_rect, html, role, archive, style_scale, style))
             report.append(row)
     return report
 
@@ -410,10 +549,21 @@ def build(
         print(f"Rendering page {page_number}/{page_numbers[-1]}", flush=True)
         source_index = page_number - 1
         english.insert_pdf(source, from_page=source_index, to_page=source_index)
-        target_page = _make_background_page(chinese, source[source_index])
+        chinese.insert_pdf(source, from_page=source_index, to_page=source_index)
+        target_page = chinese[-1]
         scene = _load_json(scenes_root / f"page_{page_number:04d}.json")
         page_translations = translation_data["pages"][str(page_number)]
         try:
+            with fitz.open() as trial:
+                trial.insert_pdf(source, from_page=source_index, to_page=source_index)
+                probe = localize_page(trial[0], source[source_index], scene, page_translations,
+                                      archive, style_scale, auto_flow_max_gap)
+            sizes = {}
+            for row in probe:
+                if row["role"] in {"body", "interview"} and "effective_font_size" in row:
+                    nominal = row["preferred_font_size"]
+                    fitted = math.floor(row["effective_font_size"] / style_scale * 100) / 100
+                    sizes[nominal] = min(sizes.get(nominal, fitted), fitted)
             blocks = localize_page(
                     target_page,
                     source[source_index],
@@ -421,7 +571,7 @@ def build(
                     page_translations,
                     archive,
                     style_scale,
-                    auto_flow_max_gap,
+                    auto_flow_max_gap, sizes,
             )
         except RuntimeError as exc:
             raise RuntimeError(f"Page {page_number}: {exc}") from exc
