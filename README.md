@@ -67,7 +67,7 @@ flowchart TB
 
 **反馈**　欢迎提交排版、翻译或安装问题。[创建 GitHub Issue](https://github.com/gavinisagi/paradoc/issues/new) · [给维护者发邮件](mailto:issue@gavinisagi.com)
 
-<details>
+<details open>
 <summary>复制给 Agent：帮我发反馈邮件</summary>
 
 ```text
