@@ -11,8 +11,11 @@ from tempfile import TemporaryDirectory
 
 import pymupdf as fitz
 
+from .reference_marks import annotate_marks, marks, reference_mismatch
 from .inspector import run
+from .page_units import outlined_rows, page_units
 from .localizer import build
+from .routing import route_pages
 
 
 def read(path):
@@ -28,6 +31,9 @@ def running_title_candidate(block, page_box):
     box = block["bbox"]
     margin = page_box["height"] * 0.1
     in_margin = box["y1"] < page_box["y0"] + margin or box["y0"] > page_box["y1"] - margin
+    if in_margin and block.get("paired_field") and not block.get("preserve_glyphs"):
+        return ("top" if box["y1"] < page_box["y0"] + margin else "bottom",
+                " ".join(block["text"].split()))
     if in_margin and len(lines) == 2:
         first, second = lines
         same_row = abs(first["bbox"]["y0"] - second["bbox"]["y0"]) < 3
@@ -59,26 +65,44 @@ def review_pages(source, root, numbers):
             "next": "向用户提供原图路径、已有中文页路径和相关 block ID，并问一个具体问题。按用户已确认的决定只更新该页任务数据，去掉 --review-pages 重建并交付前后对照。"}
 
 
-def workflow(source, root, visual_pages=None):
+def workflow(source, root, visual_pages=None, routed=False):
     if not root.exists():
         root.parent.mkdir(parents=True, exist_ok=True)
         with TemporaryDirectory(dir=root.parent) as temp:
             stage = Path(temp) / "task"
             manifest = run(source, stage, 6, 144, False)
+            (stage / "units").mkdir()
             pages = {}
             running_titles = defaultdict(list)
+            note_labels = set()
             for number in range(1, manifest["source"]["page_count"] + 1):
                 scene = read(stage / "native/pages" / f"page_{number:04d}.json")
+                scene = page_units(scene)
+                scene["outline_candidates"] = outlined_rows(scene)
+                write(stage / "units" / f"page_{number:04d}.json", scene)
                 page = {}
                 for block in scene["text_blocks"]:
+                    if block.get("preserve_glyphs"):
+                        note_labels.update(marks(block["text"]))
                     if not block["text"].strip():
                         continue
                     entry = {"role": "body", "translated_html": ""}
+                    if block.get("preserve_glyphs"):
+                        entry.update(role="page_number", translated_html=block["text"].strip())
+                    if block.get("centered_label"):
+                        entry["align"] = "center"
+                    if block.get("display_title"):
+                        entry.update(role="chapter_title", align="center")
                     page[block["id"]] = entry
                     candidate = running_title_candidate(block, scene["page_box"])
                     if candidate:
                         running_titles[candidate].append((number, entry))
                 pages[str(number)] = page
+            if note_labels:
+                for path in (stage / "units").glob("page_*.json"):
+                    scene = read(path)
+                    annotate_marks(scene["text_blocks"], note_labels)
+                    write(path, scene)
             for matches in running_titles.values():
                 if len({number for number, _ in matches}) >= 2:
                     for _, entry in matches:
@@ -93,12 +117,27 @@ def workflow(source, root, visual_pages=None):
             raise ValueError("Source PDF changed. Choose a new --workspace.")
     if visual_pages:
         return review_pages(source, root, visual_pages)
+    routing = {}
+    selected = []
+    if routed:
+        decisions = route_pages(root, manifest)
+        selected = [row["page"] for row in decisions if row["route"] == "visual"]
+        routing = {"routing": decisions, "visual_review": []}
+        if selected:
+            routing["visual_review"] = review_pages(source, root, selected)["pages"]
     translations = root / "translations.json"
     data = read(translations)
-    scenes = root / "native/pages"
+    scenes = root / "units" if (root / "units").exists() else root / "native/pages"
     needs_review = []
+    joined_words = []
     for number in range(1, manifest["source"]["page_count"] + 1):
         blocks = read(scenes / f"page_{number:04d}.json")["text_blocks"]
+        for left, right in zip(blocks, blocks[1:]):
+            tail = left["text"].rstrip()
+            head = right["text"].lstrip()
+            if tail.endswith(("-", "­")) and head[:1].islower():
+                joined_words.append({"page": number, "blocks": [left["id"], right["id"]],
+                                     "boundary": [tail[-48:], head[:48]]})
         ids = {b["id"] for b in blocks if b["text"].strip()}
         if not ids:
             needs_review.append(number)
@@ -107,22 +146,40 @@ def workflow(source, root, visual_pages=None):
             for key in ids:
                 if not page.get(key, {}).get("translated_html", "").strip():
                     raise ValueError(f"Missing translation on page {number}, block {key}")
+            for block in blocks:
+                if block["id"] in page and reference_mismatch(block,page[block["id"]]["translated_html"]):
+                    raise ValueError(f"Page {number}, {block['id']}: preserve the inline note references "
+                                     f"{block['reference_marks']} at their translated phrases")
     if data.get("translation_status") != "FROZEN":
-        return {"status": "needs_translation", "translations": str(translations),
+        return {**routing, "status": "needs_translation", "translations": str(translations),
                 "scenes": str(scenes), "pages_without_text": needs_review,
+                "possible_split_words": joined_words,
                 "representative_pages": [p["page_number"] for p in manifest["benchmark_pages"]],
                 "next": (
-                    "先查代表页和版式变化页，按当前文档的栏、区域、阅读顺序和跨页重复元素识别结构。"
-                    "模板角色是候选；核对后按原始页码和 block ID 写入译文。结合语义及行坐标确认分段、"
-                    "续段、跨块标题和局部居中，对齐先看当前栏边界，满栏行不参与居中判断，短末行贴左则沿用左起点。以原文证据决定首行是否缩进。只将原文对应的强调映射到译词。"
-                    "同一规则用于该文档中结构相同的区域；仅有页码或词面相同不足以套用版式。"
-                    "核对数字、单位、脚注和表格对应关系。无文本页先区分插图、留白和需 OCR 的扫描正文。"
-                    "记录存疑页码、block ID、冲突证据和需要用户回答的问题，继续处理其余页面。用户选页后在原命令末尾追加 --review-pages 和页码，纯文本会话也可转交图像路径供人查看。每批保存，完成后设置 translation_status 为 FROZEN 并重跑。"
+                    "模型只负责翻译。按原页和 block ID 填译文。有 marker 的单元只翻译 text 正文，编号和条目换行由程序恢复。保留 preserve_glyphs 的预填值；note_label 已单独排印，reference_marks 要随对应译句保留。保留强调、脚注和分段，"
+                    "核对 possible_split_words 中的跨块断词与跨页续句。逐批保存，完成后设置 "
+                    "translation_status 为 FROZEN 并重跑同一命令。"
                 )}
     outputs = build(source, scenes, root / "book.json", translations, root / "output", root / "flows.json")
-    return {"status": "built", "files": {k: str(v) for k, v in outputs.items()},
+    if selected:
+        with fitz.open(outputs["chinese"]) as chinese:
+            config = read(root / "book.json")
+            if "benchmark_pages" in config:
+                numbers = [item["page_number"] for item in config["benchmark_pages"]]
+            else:
+                bounds = config["page_range"]
+                numbers = range(bounds["start"], bounds["end"] + 1)
+            indices = {number: index for index, number in enumerate(numbers)}
+            for item in routing["visual_review"]:
+                index = indices.get(item["page"])
+                if index is not None:
+                    path = root / "review" / f"translated_{item['page']:04d}.png"
+                    path.parent.mkdir(exist_ok=True)
+                    chinese[index].get_pixmap(dpi=144).save(path)
+                    item["translated_image"] = str(path)
+    return {**routing, "status": "built", "files": {k: str(v) for k, v in outputs.items()},
             "report": str(root / "output/layout-report.json"), "pages_without_text": needs_review,
-            "next": "复核中文与交错版的页数、代表页排版和无文本页，再交付文件路径。"}
+            "next": ("按 visual_review 逐页对照原图与译图，记录通过或具体问题。无视觉能力时交给人。" if selected else "核对产物页数，交付路径与无文本页清单。")}
 
 
 def main():
@@ -131,12 +188,13 @@ def main():
     parser.add_argument("--workspace", type=Path, help="Task directory (default: <pdf-stem>.paradoc beside input)")
     parser.add_argument("--review-pages", nargs="+", type=int, metavar="N",
                         help="Prepare optional local image previews for selected 1-based PDF pages")
+    parser.add_argument("--workflow", choices=("standard", "routed"), default="standard")
     args = parser.parse_args()
     source = args.pdf.resolve()
     root = (args.workspace or source.with_suffix(".paradoc")).resolve()
     try:
         with redirect_stdout(sys.stderr):
-            result = workflow(source, root, args.review_pages)
+            result = workflow(source, root, args.review_pages, args.workflow == "routed")
     except (OSError, ValueError, KeyError) as error:
         parser.exit(1, f"ParaDoc: {error}\n")
     print(json.dumps(result, ensure_ascii=False, indent=2))

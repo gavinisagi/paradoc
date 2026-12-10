@@ -26,3 +26,11 @@ def test_single_label_needs_local_anchor():
     label = block([(80, 120)])
     assert _source_alignment(label, [], []) == "left"
     assert _source_alignment(label, [], [fitz.Rect(50, -5, 150, 15)]) == "center"
+
+
+def test_display_heading_inset_within_prose_column():
+    column = block([(40, 300), (40, 300), (40, 180)])
+    title = block([(100, 240)])
+    title["bbox"]["y1"] = title["lines"][0]["bbox"]["y1"] = 16
+    assert _source_alignment(title, [column], []) == "center"
+    assert _source_alignment(block([(100, 240)]), [column], []) == "left"

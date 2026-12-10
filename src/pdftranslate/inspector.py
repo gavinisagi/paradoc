@@ -12,6 +12,8 @@ from typing import Any, Iterable
 
 import pymupdf as fitz
 
+from .paint_color import recover_pattern_text_colors
+
 
 @dataclass(frozen=True)
 class PageMetrics:
@@ -138,6 +140,8 @@ def _drawing_record(drawing: dict[str, Any], index: int) -> dict[str, Any]:
     return result
 
 
+
+
 def inspect_page(page: fitz.Page) -> tuple[dict[str, Any], PageMetrics]:
     page_dict = page.get_text("dict", sort=False)
     text_blocks: list[dict[str, Any]] = []
@@ -150,6 +154,8 @@ def inspect_page(page: fitz.Page) -> tuple[dict[str, Any], PageMetrics]:
             spans.extend(span for line in cleaned["lines"] for span in line["spans"])
         elif block.get("type") == 1:
             image_blocks.append(_clean_image_block(block, len(image_blocks) + 1))
+
+    recover_pattern_text_colors(page, spans)
 
     drawings = [_drawing_record(item, i + 1) for i, item in enumerate(page.get_drawings())]
     fonts = [_font_record(record) for record in page.get_fonts(full=True)]
@@ -318,7 +324,9 @@ def run(
     if copy_source and input_pdf != source_copy.resolve():
         shutil.copy2(input_pdf, source_copy)
 
+    from .font_encoding import repair_extraction_fonts
     document = fitz.open(input_pdf)
+    corrected_fonts = repair_extraction_fonts(document)
     pages: list[dict[str, Any]] = []
     metrics: list[PageMetrics] = []
     for page in document:
@@ -356,6 +364,7 @@ def run(
             "engine": "PyMuPDF",
             "engine_version": fitz.version[0],
             "render_dpi": dpi,
+            "alternate_glyph_font_xrefs": corrected_fonts,
             "scope": "All pages inspected; selected benchmark pages rendered.",
             "benchmark_selection": (
                 {"method": "visually_confirmed_config", "config_path": str(benchmark_config.resolve())}

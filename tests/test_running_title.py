@@ -18,4 +18,4 @@ def test_repeated_folio_and_title_but_not_one_off_footer(tmp_path):
         pages = json.load(stream)["pages"]
     for number in ("1", "2"):
         assert any(block["role"] == "running_header" for block in pages[number].values())
-    assert all(block["role"] == "body" for block in pages["3"].values())
+    assert {block["role"] for block in pages["3"].values()} == {"body", "page_number"}
