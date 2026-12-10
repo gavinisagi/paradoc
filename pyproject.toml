@@ -10,7 +10,12 @@ dependencies = [
   "pymupdf>=1.26,<2",
 ]
 
+[project.optional-dependencies]
+ocr = ["rapidocr==3.10.1", "onnxruntime>=1.20,<2"]
+
 [project.scripts]
+paradoc-proofs = "pdftranslate.proofs:main"
+paradoc-ocr-review = "pdftranslate.ocr_review:main"
 paradoc = "pdftranslate.agent:main"
 paradoc-inspect = "pdftranslate.inspector:main"
 paradoc-build = "pdftranslate.localizer:main"
