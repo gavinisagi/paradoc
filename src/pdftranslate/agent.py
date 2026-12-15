@@ -66,6 +66,11 @@ def review_pages(source, root, numbers):
 
 
 def workflow(source, root, visual_pages=None, routed=False):
+    if source.suffix.lower() == ".epub":
+        from . import epub
+        if visual_pages or routed:
+            raise ValueError("Page-based review options require PDF input")
+        return epub.workflow(source, root)
     if not root.exists():
         root.parent.mkdir(parents=True, exist_ok=True)
         with TemporaryDirectory(dir=root.parent) as temp:
@@ -184,13 +189,13 @@ def workflow(source, root, visual_pages=None, routed=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("pdf", type=Path)
-    parser.add_argument("--workspace", type=Path, help="Task directory (default: <pdf-stem>.paradoc beside input)")
+    parser.add_argument("document", type=Path, help="English PDF or reflowable EPUB")
+    parser.add_argument("--workspace", type=Path, help="Task directory (default: <document-stem>.paradoc beside input)")
     parser.add_argument("--review-pages", nargs="+", type=int, metavar="N",
                         help="Prepare optional local image previews for selected 1-based PDF pages")
     parser.add_argument("--workflow", choices=("standard", "routed"), default="standard")
     args = parser.parse_args()
-    source = args.pdf.resolve()
+    source = args.document.resolve()
     root = (args.workspace or source.with_suffix(".paradoc")).resolve()
     try:
         with redirect_stdout(sys.stderr):
